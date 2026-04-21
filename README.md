@@ -17,9 +17,11 @@ What it is:
 
 - An external MCP server for router and gateway operational data
 - Focused on fact-centered diagnostics rather than Wi-Fi telemetry
-- A parser-driven pipeline with Cisco, Yamaha, and generic fallback coverage
+- A parser-driven pipeline with Cisco-first and generic fallback coverage
 - A raw-plus-normalized storage design that keeps parser failures observable
 - Usable over `stdio` for local integrations and HTTP MCP for remote access
+- Yamaha support is planned; in-repo Yamaha parser work should still be treated
+  as in-progress rather than supported coverage
 
 What it is not:
 
@@ -62,15 +64,19 @@ Wi-Fi-specific event models.
 
 ## Vendor Coverage
 
-Current initial targets:
+Supported today:
 
 - Cisco
-- Yamaha
 - Generic fallback parser
 
-`vendor_detection.py` auto-detects Cisco and Yamaha log families. If vendor
-detection fails, the message is still stored and passed through the generic
-parser path.
+Planned next:
+
+- Yamaha
+
+`vendor_detection.py` includes Yamaha-oriented detection and the repository
+contains Yamaha parser work, but Yamaha is not yet described here as supported
+public coverage. If vendor detection fails, the message is still stored and
+passed through the generic parser path.
 
 Cisco coverage currently includes common families such as:
 
@@ -88,8 +94,9 @@ Cisco coverage currently includes common families such as:
 - `%SYS-*` including `CONFIG_I`, `LOGGINGHOST_STARTSTOP`, and
   `PRIVCFG_ENCRYPT_SUCCESS`
 
-Yamaha coverage currently includes common WAN, PPP, DHCP, DNS, NAT, route,
-packet-drop, firewall, and device-state patterns.
+Yamaha support is planned. The repository already includes Yamaha parser and
+fixture work to support that roadmap, but the public support target for now is
+Cisco plus the generic fallback path.
 
 ## Unhandled and Ambiguous Events
 
@@ -214,7 +221,7 @@ logging trap informational
 service timestamps log datetime msec
 ```
 
-Yamaha:
+Yamaha (planned):
 
 ```text
 syslog host 192.0.2.10
@@ -303,10 +310,12 @@ The health score is a 0-100 heuristic, not a promise of end-user experience.
 - `src/router_diagnostics_mcp/storage.py`: SQLite repository and query layer
 - `src/router_diagnostics_mcp/vendor_detection.py`: vendor classification
 - `src/router_diagnostics_mcp/receiver.py`: UDP syslog listener
-- `src/router_diagnostics_mcp/parsers/`: Cisco, Yamaha, and generic parsers
+- `src/router_diagnostics_mcp/parsers/`: Cisco and generic parsers, plus
+  Yamaha work-in-progress parser code
 - `src/router_diagnostics_mcp/mcp/`: tool, resource, and prompt definitions
 - `tests/`: parser, analytics, storage, and transport tests
-- `tests/fixtures/`: Cisco, Yamaha, and generic sample logs
+- `tests/fixtures/`: Cisco and generic sample logs, plus Yamaha work-in-progress
+  fixtures
 - `scripts/deploy_remote.sh`: SSH / `rsync` deployment helper
 - `scripts/install_systemd_service.sh`: install or update a systemd unit from
   the repository templates
@@ -422,6 +431,7 @@ Operational notes:
 ## Known Limitations
 
 - Parser coverage is practical rather than exhaustive for every firmware variation
+- Yamaha support is planned but not yet part of the supported public surface
 - Syslog ingestion is currently UDP-only; TCP and TLS syslog are not yet implemented
 - The generic parser is intentionally conservative
 - Raw syslog is stored, but MCP responses do not expose large raw dumps
@@ -434,7 +444,8 @@ The repository includes:
 - Unit tests for parsers, analytics, storage, and MCP behavior
 - HTTP and `stdio` transport smoke coverage in the Python test suite
 - Shell-parse validation for deployment and systemd scripts
-- Fixture-based Cisco, Yamaha, and generic verification paths
+- Fixture-based Cisco and generic verification paths, plus Yamaha work-in-progress
+  verification assets
 
 ## License
 

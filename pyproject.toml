@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "router-diagnostics-mcp"
 version = "0.1.0"
-description = "Router diagnostics focused MCP server with syslog ingestion for Cisco and Yamaha devices."
+description = "Router diagnostics focused MCP server with Cisco support and generic syslog fallback."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [
