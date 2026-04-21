@@ -1,0 +1,7 @@
+branch-gw1 interface WAN0 link down
+branch-gw1 PPPoE session disconnected
+branch-gw1 DHCP failure on WAN0
+branch-gw1 DNS timeout to 192.0.2.53
+branch-gw1 route flap 203.0.113.0/24 via 192.0.2.1
+branch-gw1 NAT table exhausted
+branch-gw1 firewall deny tcp 198.51.100.30 -> 203.0.113.10

@@ -1,0 +1,15 @@
+yamaha-gw1 rtx830 WAN1 link down
+yamaha-gw1 rtx830 WAN1 link up
+yamaha-gw1 rtx830 PP[01] PPPoE connection established
+yamaha-gw1 rtx830 PP[01] PPPoE connection disconnected: lcp_timeout
+yamaha-gw1 rtx830 DHCP renew failed on WAN1: lease_timeout
+yamaha-gw1 rtx830 DNS forwarder timeout to 192.0.2.53 on WAN1 for example.net
+yamaha-gw1 rtx830 route flap 203.0.113.0/24 gateway 192.0.2.1
+yamaha-gw1 rtx830 route add 198.51.100.0/24 gateway 192.0.2.2
+yamaha-gw1 rtx830 NAT descriptor 100 masquerade table exhausted
+yamaha-gw1 rtx830 firewall deny udp 198.51.100.45:5353 -> 203.0.113.53:53 on LAN2
+yamaha-gw1 rtx830 packet drop tcp 198.51.100.50:44321 -> 203.0.113.10:443 on LAN2
+yamaha-gw1 rtx830 CPU usage 95%
+yamaha-gw1 rtx830 Memory usage 90%
+yamaha-gw1 rtx830 system boot completed
+yamaha-gw1 rtx830 configuration changed by administrator

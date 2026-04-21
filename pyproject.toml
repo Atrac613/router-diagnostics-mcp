@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "router-diagnostics-mcp"
+version = "0.1.0"
+description = "Router diagnostics focused MCP server with syslog ingestion for Cisco and Yamaha devices."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+  { name = "Osamu Noguchi" }
+]
+dependencies = []
+
+[project.scripts]
+router-diagnostics-mcp = "router_diagnostics_mcp.server:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

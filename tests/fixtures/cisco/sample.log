@@ -1,0 +1,20 @@
+%LINEPROTO-5-UPDOWN: edge-rtr1 Interface Dialer1, changed state to down
+%LINEPROTO-5-UPDOWN: edge-rtr1 Interface Dialer1, changed state to up
+%PPPOE-5-SESSION: edge-rtr1 PPPoE Session on Interface Dialer1 down: lcp_timeout
+%DHCP-4-ERROR: edge-rtr1 DHCP issue on Interface Vlan10: address_conflict_detected
+%DNS-3-TIMEOUT: edge-rtr1 DNS timeout to server 192.0.2.53 on Interface Dialer1: forwarder_timeout
+%ROUTING-3-ROUTE_FLAP: edge-rtr1 Route 203.0.113.0/24 via 192.0.2.1 flapping
+%ROUTING-5-ROUTE_UPDATE: edge-rtr1 Route 198.51.100.0/24 via 192.0.2.2 installed
+%NAT-4-ADDR_EXHAUST: edge-rtr1 NAT pool outside exhausted
+%SEC-6-IPACCESSLOGP: edge-rtr1 list OUTSIDE-IN denied tcp 198.51.100.20(44321) -> 203.0.113.10(22) on Interface Dialer1
+%DROP-4-DROP_PKT: edge-rtr1 Dropped udp packet from 198.51.100.25 to 203.0.113.53 on GigabitEthernet0/1
+%SYS-3-CPUHOG: edge-rtr1 Task "IP Input" ran for 9500 msec (92% CPU)
+%SYS-2-MEMORY_LOW: edge-rtr1 Memory usage crossed 91 percent
+%SYS-5-RESTART: edge-rtr1 System restarted after power cycle
+%SYS-5-CONFIG_I: edge-rtr1 Configured from console by admin on vty0
+%SYS-6-LOGGINGHOST_STARTSTOP: edge-rtr1 Logging to host 192.0.2.60 started
+%FW-6-DROP_PKT: Dropping tcp session 198.51.100.81:443 192.0.2.4:57554 due to Stray Segment with ip ident 0 tcpflags 0x5004 seq.no 136709323 ack 0
+<141>352732: branch-rtr2: Apr 21 10:45:22.347 JST: %DUAL-5-NBRCHANGE: EIGRP-IPv4 20: Neighbor 192.0.2.201 (Tunnel0) is down: Interface PEER-TERMINATION received
+<141>352739: branch-rtr2: Apr 21 10:45:52.963 JST: %DUAL-5-NBRCHANGE: EIGRP-IPv4 20: Neighbor 192.0.2.201 (Tunnel0) is up: new adjacency
+<140>352757: branch-rtr2: Apr 21 10:48:07.326 JST: %CRYPTO-4-RECVD_PKT_INV_SPI: decaps: rec'd IPSEC packet has invalid spi for destaddr=203.0.113.166, prot=50, spi=0x9AB120E2(2595299554), srcaddr=198.51.100.166, input interface=GigabitEthernet8
+%SYS-6-PRIVCFG_ENCRYPT_SUCCESS: edge-rtr1 Successfully encrypted private config file
