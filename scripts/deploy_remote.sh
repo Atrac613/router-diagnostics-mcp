@@ -20,6 +20,8 @@ Options:
   --venv-dir DIR               Remote virtualenv directory relative to target-dir. Default: .venv
   --transport VALUE            stdio|http|both. Default: both
   --syslog-udp-host HOST       Syslog UDP bind host. Default: 0.0.0.0
+  --syslog-timestamp-timezone ZONE
+                               IANA timezone for timestamps without offsets. Default: UTC
   --http-host HOST             HTTP bind host. Default: 127.0.0.1
   --http-port PORT             HTTP bind port. Default: 8765
   --syslog-udp-port PORT       Syslog UDP port. Default: 5514
@@ -46,6 +48,7 @@ REMOTE_PYTHON="python3"
 VENV_DIR=".venv"
 TRANSPORT="both"
 SYSLOG_UDP_HOST="0.0.0.0"
+SYSLOG_TIMESTAMP_TIMEZONE="UTC"
 HTTP_HOST="127.0.0.1"
 HTTP_PORT="8765"
 SYSLOG_UDP_PORT="5514"
@@ -101,6 +104,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --syslog-udp-host)
       SYSLOG_UDP_HOST="${2:-}"
+      shift 2
+      ;;
+    --syslog-timestamp-timezone)
+      SYSLOG_TIMESTAMP_TIMEZONE="${2:-}"
       shift 2
       ;;
     --http-host)
@@ -225,7 +232,7 @@ render_env() {
   else
     cp "${PROJECT_ROOT}/deploy/systemd/router-diagnostics-mcp.env.example" "${destination}"
   fi
-  python3 - "${destination}" "${TRANSPORT}" "${SYSLOG_UDP_HOST}" "${SYSLOG_UDP_PORT}" "${DB_PATH}" "${RAW_ARCHIVE_PATH}" "${DEFAULT_LOOKBACK_MINUTES}" "${ENABLE_HTTP_MCP}" "${HTTP_HOST}" "${HTTP_PORT}" <<'PY'
+  python3 - "${destination}" "${TRANSPORT}" "${SYSLOG_UDP_HOST}" "${SYSLOG_UDP_PORT}" "${SYSLOG_TIMESTAMP_TIMEZONE}" "${DB_PATH}" "${RAW_ARCHIVE_PATH}" "${DEFAULT_LOOKBACK_MINUTES}" "${ENABLE_HTTP_MCP}" "${HTTP_HOST}" "${HTTP_PORT}" <<'PY'
 import pathlib
 import re
 import sys
@@ -236,12 +243,13 @@ replacements = {
     "ROUTER_DIAGNOSTICS_MCP_TRANSPORT": sys.argv[2],
     "SYSLOG_UDP_HOST": sys.argv[3],
     "SYSLOG_UDP_PORT": sys.argv[4],
-    "DB_PATH": sys.argv[5],
-    "RAW_SYSLOG_ARCHIVE_PATH": sys.argv[6],
-    "DEFAULT_LOOKBACK_MINUTES": sys.argv[7],
-    "ENABLE_HTTP_MCP": sys.argv[8],
-    "MCP_HTTP_HOST": sys.argv[9],
-    "MCP_HTTP_PORT": sys.argv[10],
+    "SYSLOG_TIMESTAMP_TIMEZONE": sys.argv[5],
+    "DB_PATH": sys.argv[6],
+    "RAW_SYSLOG_ARCHIVE_PATH": sys.argv[7],
+    "DEFAULT_LOOKBACK_MINUTES": sys.argv[8],
+    "ENABLE_HTTP_MCP": sys.argv[9],
+    "MCP_HTTP_HOST": sys.argv[10],
+    "MCP_HTTP_PORT": sys.argv[11],
 }
 for key, value in replacements.items():
     pattern = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)

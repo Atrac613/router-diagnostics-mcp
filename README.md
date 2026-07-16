@@ -152,6 +152,10 @@ Behavior defaults:
 - `RAW_EXCERPT_CHARS`
 - `HEALTH_SCORE_THRESHOLDS`
 
+Set `SYSLOG_TIMESTAMP_TIMEZONE` to the IANA timezone used by router timestamps
+that do not contain an explicit UTC offset. For example, use `Asia/Tokyo` for
+Cisco messages whose wall-clock timestamps are in JST. The default is `UTC`.
+
 Transport and network settings:
 
 - `ROUTER_DIAGNOSTICS_MCP_TRANSPORT`
@@ -402,6 +406,16 @@ By default the system service environment file path is:
 The example environment template keeps HTTP on loopback but leaves UDP syslog on
 `0.0.0.0` so routers can send logs from the network. Change `SYSLOG_UDP_HOST`
 to `127.0.0.1` when you only want local ingestion.
+
+When router timestamps use a non-UTC wall clock, pass the matching IANA timezone
+during deployment so lookback windows use the correct instants:
+
+```bash
+scripts/deploy_remote.sh \
+  --host ubuntu@example.com \
+  --target-dir /opt/router-diagnostics-mcp \
+  --syslog-timestamp-timezone Asia/Tokyo
+```
 
 You can also register systemd directly on a host where the repo is already present:
 
