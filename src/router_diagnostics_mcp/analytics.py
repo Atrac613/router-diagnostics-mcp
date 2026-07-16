@@ -397,6 +397,7 @@ class RouterAnalytics:
             f"nat_exhaustion={health['nat_exhaustion_count']}",
             f"route_flap={health['route_flap_count']}",
             f"firewall_deny={health['firewall_deny_count']}",
+            f"low_impact_event={health['low_impact_event_count']}",
         ]
         result = {
             "router_identity": health.get("router_identity") or wan.get("router_identity") or dns_dhcp.get("router_identity"),
@@ -421,6 +422,9 @@ class RouterAnalytics:
         counts = Counter(event.event_type for event in issue_events)
         thresholds = self.config.health_score_thresholds
         weighted_penalty = sum(self._weighted_penalty(event) for event in issue_events)
+        low_impact_events = [
+            event for event in issue_events if self._is_low_impact_event(event)
+        ]
         score = max(0, 100 - min(100, int(round(weighted_penalty))))
         low_observation = len(events) < int(thresholds.get("observation_floor", 8))
         if low_observation:
@@ -451,6 +455,11 @@ class RouterAnalytics:
             "total_events": len(events),
             "insufficient_data": low_observation,
             "router_health_score": score,
+            "health_score_penalty": round(weighted_penalty, 2),
+            "low_impact_event_count": len(low_impact_events),
+            "low_impact_event_counts_by_reason": dict(
+                Counter(event.reason_code or "unspecified" for event in low_impact_events)
+            ),
             "event_counts_by_type": dict(counts),
             "wan_up_count": counts.get(EventType.WAN_UP.value, 0),
             "wan_down_count": counts.get(EventType.WAN_DOWN.value, 0),
@@ -519,7 +528,16 @@ class RouterAnalytics:
         if self._is_noise_event(event):
             return 0.0
         weights = self.config.health_score_thresholds.get("weights", {})
-        return float(weights.get(event.event_type, 1))
+        weight = float(weights.get(event.event_type, 1))
+        return weight * self._reason_code_multiplier(event)
+
+    def _reason_code_multiplier(self, event: NormalizedEvent) -> float:
+        multipliers = self.config.health_score_thresholds.get("reason_code_multipliers", {})
+        multiplier = float(multipliers.get(event.reason_code, 1.0))
+        return max(0.0, multiplier)
+
+    def _is_low_impact_event(self, event: NormalizedEvent) -> bool:
+        return not self._is_noise_event(event) and self._reason_code_multiplier(event) < 1.0
 
     @staticmethod
     def _is_noise_event(event: NormalizedEvent) -> bool:
@@ -1135,6 +1153,10 @@ class RouterAnalytics:
             observations.append("router resource pressure was observed")
         if payload.get("firewall_deny_count") and payload.get("firewall_deny_trend", {}).get("delta", 0) > 0:
             observations.append("firewall deny volume increased versus the previous window")
+        if payload.get("low_impact_event_count"):
+            observations.append(
+                f"{payload['low_impact_event_count']} events use low-impact reason-code scoring"
+            )
         packet_drop = payload.get("packet_drop_attribution")
         if packet_drop and packet_drop.get("total_packet_drops", 0):
             dominant_role = packet_drop.get("dominant_entity_role")

@@ -31,6 +31,12 @@ DEFAULT_HEALTH_SCORE_THRESHOLDS: dict[str, Any] = {
         "config_change": 1,
         "unknown_router_event": 1,
     },
+    "reason_code_multipliers": {
+        "fw_drop:stray_segment": 0.05,
+        "fw_drop:retransmitted_segment_with_invalid_flags": 0.05,
+        "fw_drop:rst_inside_current_window": 0.05,
+        "fw_drop:syn_inside_current_window": 0.05,
+    },
 }
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

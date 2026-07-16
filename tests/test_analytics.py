@@ -95,6 +95,66 @@ class AnalyticsTests(unittest.TestCase):
         finally:
             repository.close()
 
+    def test_routine_tcp_state_drops_are_visible_but_low_impact(self) -> None:
+        repository, service = self._new_service("routine-drops.db")
+        try:
+            reason_codes = (
+                "fw_drop:stray_segment",
+                "fw_drop:retransmitted_segment_with_invalid_flags",
+                "fw_drop:rst_inside_current_window",
+                "fw_drop:syn_inside_current_window",
+            )
+            for reason_code in reason_codes:
+                for _ in range(25):
+                    self._store_event(
+                        repository,
+                        service,
+                        self._build_event(
+                            device_id="edge-rtr1",
+                            hostname="edge-rtr1",
+                            mgmt_ip="198.51.100.10",
+                            event_type=EventType.PACKET_DROP,
+                            severity=Severity.WARNING,
+                            reason_code=reason_code,
+                        ),
+                    )
+            result = service.get_router_health(60)
+            self.assertEqual(result["packet_drop_count"], 100)
+            self.assertEqual(result["packet_drop_attribution"]["total_packet_drops"], 100)
+            self.assertEqual(result["low_impact_event_count"], 100)
+            self.assertEqual(
+                result["low_impact_event_counts_by_reason"],
+                {reason_code: 25 for reason_code in reason_codes},
+            )
+            self.assertEqual(result["health_score_penalty"], 20.0)
+            self.assertEqual(result["router_health_score"], 80)
+            self.assertIn("low-impact reason-code scoring", result["interpretation_hint"])
+        finally:
+            repository.close()
+
+    def test_security_relevant_packet_drops_keep_full_weight(self) -> None:
+        repository, service = self._new_service("security-drops.db")
+        try:
+            for _ in range(10):
+                self._store_event(
+                    repository,
+                    service,
+                    self._build_event(
+                        device_id="edge-rtr1",
+                        hostname="edge-rtr1",
+                        mgmt_ip="198.51.100.10",
+                        event_type=EventType.PACKET_DROP,
+                        severity=Severity.ERROR,
+                        reason_code="ipsec_mac_verify_failed",
+                    ),
+                )
+            result = service.get_router_health(60)
+            self.assertEqual(result["low_impact_event_count"], 0)
+            self.assertEqual(result["health_score_penalty"], 40.0)
+            self.assertEqual(result["router_health_score"], 60)
+        finally:
+            repository.close()
+
     def test_router_self_case_marks_router_role_and_router_self(self) -> None:
         repository, service = self._new_service("router-self.db")
         try:

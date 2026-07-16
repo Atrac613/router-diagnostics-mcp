@@ -305,6 +305,12 @@ The health score is a 0-100 heuristic, not a promise of end-user experience.
 - Config changes and noisy categories stay visible but intentionally lighter
 - Low observation volume does not automatically score as perfect
 - Firewall denies remain observable without dominating the score on their own
+- Routine Cisco TCP state drops such as stray, retransmitted, RST, and SYN
+  window mismatches remain counted and attributed but use a small reason-code
+  multiplier; security-relevant and otherwise unclassified packet drops keep
+  the full packet-drop weight
+- `HEALTH_SCORE_THRESHOLDS.reason_code_multipliers` can tune exact normalized
+  `reason_code` values without changing parser output
 
 ## Repository Layout
 
