@@ -239,6 +239,74 @@ class CiscoParserTests(unittest.TestCase):
         self.assertEqual(outcome.event.hostname, "branch-rtr2")
         self.assertEqual(outcome.event.reason_code, "successfully_encrypted_private_config_file")
 
+    def test_line_protocol_prefix_is_normalized_as_interface_up(self) -> None:
+        record = RawSyslogRecord(
+            id=13,
+            received_at=utc_now(),
+            sender_ip="192.0.2.10",
+            raw_message=self.fixture_lines[20],
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = self.parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertEqual(outcome.event.event_type, EventType.INTERFACE_UP.value)
+        self.assertEqual(outcome.event.hostname, "branch-rtr2")
+        self.assertEqual(outcome.event.interface_name, "GigabitEthernet4")
+        self.assertEqual(outcome.event.reason_code, "link_up")
+
+    def test_looping_packet_is_normalized_as_packet_drop(self) -> None:
+        record = RawSyslogRecord(
+            id=14,
+            received_at=utc_now(),
+            sender_ip="192.0.2.10",
+            raw_message=self.fixture_lines[21],
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = self.parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertEqual(outcome.event.event_type, EventType.PACKET_DROP.value)
+        self.assertEqual(outcome.event.hostname, "branch-rtr2")
+        self.assertEqual(outcome.event.reason_code, "ip_looping_packet")
+        self.assertEqual(outcome.event.severity, "error")
+
+    def test_crypto_replay_error_is_normalized_as_packet_drop(self) -> None:
+        record = RawSyslogRecord(
+            id=15,
+            received_at=utc_now(),
+            sender_ip="192.0.2.10",
+            raw_message=self.fixture_lines[22],
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = self.parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertEqual(outcome.event.event_type, EventType.PACKET_DROP.value)
+        self.assertEqual(outcome.event.protocol, "esp")
+        self.assertEqual(outcome.event.reason_code, "ipsec_replay_check_failed")
+        self.assertEqual(outcome.event.severity, "warning")
+
+    def test_crypto_mac_error_is_normalized_as_packet_drop(self) -> None:
+        record = RawSyslogRecord(
+            id=16,
+            received_at=utc_now(),
+            sender_ip="192.0.2.10",
+            raw_message=self.fixture_lines[23],
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = self.parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertEqual(outcome.event.event_type, EventType.PACKET_DROP.value)
+        self.assertEqual(outcome.event.protocol, "esp")
+        self.assertEqual(outcome.event.reason_code, "ipsec_mac_verify_failed")
+        self.assertEqual(outcome.event.severity, "warning")
+
 
 if __name__ == "__main__":
     unittest.main()

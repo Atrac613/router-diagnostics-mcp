@@ -18,3 +18,7 @@
 <141>352739: branch-rtr2: Apr 21 10:45:52.963 JST: %DUAL-5-NBRCHANGE: EIGRP-IPv4 20: Neighbor 192.0.2.201 (Tunnel0) is up: new adjacency
 <140>352757: branch-rtr2: Apr 21 10:48:07.326 JST: %CRYPTO-4-RECVD_PKT_INV_SPI: decaps: rec'd IPSEC packet has invalid spi for destaddr=203.0.113.166, prot=50, spi=0x9AB120E2(2595299554), srcaddr=198.51.100.166, input interface=GigabitEthernet8
 %SYS-6-PRIVCFG_ENCRYPT_SUCCESS: edge-rtr1 Successfully encrypted private config file
+<141>418988: branch-rtr2: May 28 00:14:13.821 JST: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet4, changed state to up
+<139>523080: branch-rtr2: Jul 15 21:45:37.456 JST: %IP-3-LOOPPAK: Looping packet detected and dropped -
+<140>483095: branch-rtr2: Jun 27 16:17:58.434 JST: %CRYPTO-4-PKT_REPLAY_ERR: decrypt: replay check failed connection id=951, sequence number=480426
+<140>443855: branch-rtr2: Jun  8 22:09:57.057 JST: %CRYPTO-4-RECVD_PKT_MAC_ERR: decrypt: mac verify failed for connection id=369 spi=DCEE3E60 seqno=00171A88

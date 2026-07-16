@@ -8,10 +8,15 @@ from .base import BaseParser, is_wan_interface, slugify_reason
 
 class CiscoParser(BaseParser):
     vendor_name = Vendor.CISCO.value
-    parser_version = "cisco-regex-1.3"
+    parser_version = "cisco-regex-1.4"
 
     _interface = re.compile(
         r"%(?:LINK|LINEPROTO)-\d-UPDOWN:\s+(?:(?P<hostname>[A-Za-z0-9._-]+)\s+)?Interface\s+"
+        r"(?P<interface_name>[A-Za-z0-9./_-]+),\s+changed\s+state\s+to\s+(?P<state>up|down)",
+        re.IGNORECASE,
+    )
+    _line_protocol = re.compile(
+        r"%LINEPROTO-\d-UPDOWN:\s+Line protocol on Interface\s+"
         r"(?P<interface_name>[A-Za-z0-9./_-]+),\s+changed\s+state\s+to\s+(?P<state>up|down)",
         re.IGNORECASE,
     )
@@ -72,11 +77,27 @@ class CiscoParser(BaseParser):
         r"due\s+to\s+(?P<reason>.+?)(?:\s+with\s+ip\s+ident\s+\d+.*)?$",
         re.IGNORECASE,
     )
+    _looping_packet = re.compile(
+        r"%IP-\d-LOOPPAK:\s+Looping packet detected and dropped(?:\s+-.*)?$",
+        re.IGNORECASE,
+    )
+    _crypto_replay_error = re.compile(
+        r"%CRYPTO-\d-PKT_REPLAY_ERR:\s+decrypt:\s+replay check failed connection id=\d+,\s+"
+        r"sequence number=\d+",
+        re.IGNORECASE,
+    )
     _crypto_invalid_spi = re.compile(
         r"%CRYPTO-\d-RECVD_PKT_INV_SPI:\s+decaps:\s+rec'd IPSEC packet has invalid spi for\s+"
         r"destaddr=(?P<dst_ip>(?:\d{1,3}\.){3}\d{1,3}),\s+prot=(?P<protocol_num>\d+),\s+"
         r"spi=0x[0-9A-Fa-f]+\(\d+\),\s+srcaddr=(?P<src_ip>(?:\d{1,3}\.){3}\d{1,3}),\s+"
         r"input interface=(?P<interface_name>[A-Za-z0-9./_-]+)",
+        re.IGNORECASE,
+    )
+    _crypto_mac_error = re.compile(
+        r"%CRYPTO-\d-RECVD_PKT_MAC_ERR:\s+decrypt:\s+mac verify failed for connection id=\d+"
+        r"(?:\s+local=(?P<local_ip>(?:\d{1,3}\.){3}\d{1,3})"
+        r"\s+remote=(?P<remote_ip>(?:\d{1,3}\.){3}\d{1,3}))?"
+        r"\s+spi=[0-9A-Fa-f]+\s+seqno=[0-9A-Fa-f]+",
         re.IGNORECASE,
     )
     _high_cpu = re.compile(
@@ -114,6 +135,7 @@ class CiscoParser(BaseParser):
         text = record.raw_message
         for pattern, builder in (
             (self._interface, self._build_interface),
+            (self._line_protocol, self._build_interface),
             (self._pppoe, self._build_pppoe),
             (self._dhcp_issue, self._build_dhcp_issue),
             (self._dns_issue, self._build_dns_issue),
@@ -124,7 +146,10 @@ class CiscoParser(BaseParser):
             (self._firewall_deny, self._build_firewall_deny),
             (self._packet_drop, self._build_packet_drop),
             (self._fw_drop_pkt, self._build_fw_drop_pkt),
+            (self._looping_packet, self._build_looping_packet),
+            (self._crypto_replay_error, self._build_crypto_replay_error),
             (self._crypto_invalid_spi, self._build_crypto_invalid_spi),
+            (self._crypto_mac_error, self._build_crypto_mac_error),
             (self._high_cpu, self._build_high_cpu),
             (self._high_memory, self._build_high_memory),
             (self._device_boot, self._build_device_boot),
@@ -289,6 +314,25 @@ class CiscoParser(BaseParser):
             severity=Severity.WARNING,
         )
 
+    def _build_looping_packet(self, record: RawSyslogRecord, match: re.Match[str]):
+        return self.make_event(
+            record,
+            event_type=EventType.PACKET_DROP,
+            hostname=self._hostname(match, record),
+            reason_code="ip_looping_packet",
+            severity=Severity.ERROR,
+        )
+
+    def _build_crypto_replay_error(self, record: RawSyslogRecord, match: re.Match[str]):
+        return self.make_event(
+            record,
+            event_type=EventType.PACKET_DROP,
+            hostname=self._hostname(match, record),
+            protocol="esp",
+            reason_code="ipsec_replay_check_failed",
+            severity=Severity.WARNING,
+        )
+
     def _build_crypto_invalid_spi(self, record: RawSyslogRecord, match: re.Match[str]):
         return self.make_event(
             record,
@@ -299,6 +343,18 @@ class CiscoParser(BaseParser):
             dst_ip=match.group("dst_ip"),
             protocol=self._protocol_from_number(match.group("protocol_num")),
             reason_code="ipsec_invalid_spi",
+            severity=Severity.WARNING,
+        )
+
+    def _build_crypto_mac_error(self, record: RawSyslogRecord, match: re.Match[str]):
+        return self.make_event(
+            record,
+            event_type=EventType.PACKET_DROP,
+            hostname=self._hostname(match, record),
+            src_ip=match.group("remote_ip"),
+            dst_ip=match.group("local_ip"),
+            protocol="esp",
+            reason_code="ipsec_mac_verify_failed",
             severity=Severity.WARNING,
         )
 

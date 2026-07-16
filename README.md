@@ -80,7 +80,7 @@ passed through the generic parser path.
 
 Cisco coverage currently includes common families such as:
 
-- `%LINEPROTO-*` and `%LINK-*`
+- `%LINEPROTO-*` and `%LINK-*`, including `Line protocol on Interface` variants
 - `%PPPOE-*` and `%DIALER-*`
 - `%DHCP-*`
 - `%DNS-*`
@@ -90,7 +90,9 @@ Cisco coverage currently includes common families such as:
 - `%SEC-*-IPACCESSLOGP`
 - `%DROP-*`
 - `%FW-6-DROP_PKT`
-- `%CRYPTO-4-RECVD_PKT_INV_SPI`
+- `%IP-3-LOOPPAK`
+- `%CRYPTO-4-RECVD_PKT_INV_SPI`, `%CRYPTO-4-PKT_REPLAY_ERR`, and
+  `%CRYPTO-4-RECVD_PKT_MAC_ERR`
 - `%SYS-*` including `CONFIG_I`, `LOGGINGHOST_STARTSTOP`, and
   `PRIVCFG_ENCRYPT_SUCCESS`
 
