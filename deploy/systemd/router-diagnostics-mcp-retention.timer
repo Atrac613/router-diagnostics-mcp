@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily router diagnostics syslog retention
+
+[Timer]
+OnCalendar=*-*-* 03:17:00 UTC
+Persistent=true
+RandomizedDelaySec=15m
+Unit=__SERVICE_NAME__-retention.service
+
+[Install]
+WantedBy=timers.target

@@ -20,6 +20,8 @@ EOF
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TEMPLATE_PATH="${PROJECT_ROOT}/deploy/systemd/router-diagnostics-mcp.service.template"
+RETENTION_TEMPLATE_PATH="${PROJECT_ROOT}/deploy/systemd/router-diagnostics-mcp-retention.service.template"
+RETENTION_TIMER_TEMPLATE_PATH="${PROJECT_ROOT}/deploy/systemd/router-diagnostics-mcp-retention.timer"
 ENV_TEMPLATE_PATH="${PROJECT_ROOT}/deploy/systemd/router-diagnostics-mcp.env.example"
 ENV_TEMPLATE_ROOT="/opt/router-diagnostics-mcp"
 
@@ -70,6 +72,11 @@ done
 
 if [[ ! -f "${TEMPLATE_PATH}" ]]; then
   echo "Missing service template: ${TEMPLATE_PATH}" >&2
+  exit 1
+fi
+
+if [[ ! -f "${RETENTION_TEMPLATE_PATH}" || ! -f "${RETENTION_TIMER_TEMPLATE_PATH}" ]]; then
+  echo "Missing retention systemd templates under ${PROJECT_ROOT}/deploy/systemd" >&2
   exit 1
 fi
 
@@ -136,7 +143,9 @@ escape_sed_replacement() {
 
 rendered_unit="$(mktemp)"
 rendered_env="$(mktemp)"
-trap 'rm -f "${rendered_unit}" "${rendered_env}"' EXIT
+rendered_retention_unit="$(mktemp)"
+rendered_retention_timer="$(mktemp)"
+trap 'rm -f "${rendered_unit}" "${rendered_env}" "${rendered_retention_unit}" "${rendered_retention_timer}"' EXIT
 
 sed \
   -e "s|__DESCRIPTION__|$(escape_sed_replacement "${DESCRIPTION}")|g" \
@@ -148,6 +157,19 @@ sed \
   "${TEMPLATE_PATH}" > "${rendered_unit}"
 
 sed \
+  -e "s|__DESCRIPTION__|$(escape_sed_replacement "${DESCRIPTION}")|g" \
+  -e "s|__SERVICE_USER__|$(escape_sed_replacement "${SERVICE_USER}")|g" \
+  -e "s|__SERVICE_GROUP__|$(escape_sed_replacement "${SERVICE_GROUP}")|g" \
+  -e "s|__TARGET_DIR__|$(escape_sed_replacement "${TARGET_DIR}")|g" \
+  -e "s|__VENV_DIR__|$(escape_sed_replacement "${VENV_DIR}")|g" \
+  -e "s|__ENV_FILE__|$(escape_sed_replacement "${ENV_FILE}")|g" \
+  "${RETENTION_TEMPLATE_PATH}" > "${rendered_retention_unit}"
+
+sed \
+  -e "s|__SERVICE_NAME__|$(escape_sed_replacement "${SERVICE_NAME}")|g" \
+  "${RETENTION_TIMER_TEMPLATE_PATH}" > "${rendered_retention_timer}"
+
+sed \
   -e "s|${ENV_TEMPLATE_ROOT}|$(escape_sed_replacement "${TARGET_DIR}")|g" \
   "${ENV_TEMPLATE_PATH}" > "${rendered_env}"
 
@@ -155,6 +177,14 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   echo "Dry run: would install ${UNIT_PATH}"
   echo
   cat "${rendered_unit}"
+  echo
+  echo "Dry run: would install ${UNIT_DIR}/${SERVICE_NAME}-retention.service"
+  echo
+  cat "${rendered_retention_unit}"
+  echo
+  echo "Dry run: would install ${UNIT_DIR}/${SERVICE_NAME}-retention.timer"
+  echo
+  cat "${rendered_retention_timer}"
   if [[ ! -f "${ENV_FILE}" ]]; then
     echo
     echo "Dry run: would create ${ENV_FILE} from ${ENV_TEMPLATE_PATH}"
@@ -169,7 +199,10 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   "${INSTALL_PREFIX[@]}" install -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" -m 0640 "${rendered_env}" "${ENV_FILE}"
 fi
 "${INSTALL_PREFIX[@]}" install -m 0644 "${rendered_unit}" "${UNIT_PATH}"
+"${INSTALL_PREFIX[@]}" install -m 0644 "${rendered_retention_unit}" "${UNIT_DIR}/${SERVICE_NAME}-retention.service"
+"${INSTALL_PREFIX[@]}" install -m 0644 "${rendered_retention_timer}" "${UNIT_DIR}/${SERVICE_NAME}-retention.timer"
 "${SYSTEMCTL_CMD[@]}" daemon-reload
+"${SYSTEMCTL_CMD[@]}" enable --now "${SERVICE_NAME}-retention.timer"
 "${SYSTEMCTL_CMD[@]}" enable --now "${SERVICE_NAME}.service"
 "${SYSTEMCTL_CMD[@]}" restart "${SERVICE_NAME}.service"
 "${SYSTEMCTL_CMD[@]}" status "${SERVICE_NAME}.service" --no-pager

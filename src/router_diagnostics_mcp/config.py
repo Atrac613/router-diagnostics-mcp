@@ -50,6 +50,9 @@ class AppConfig:
     syslog_timestamp_timezone: str = "UTC"
     db_path: Path = Path("router_diagnostics.db")
     raw_syslog_archive_path: Path | None = None
+    syslog_retention_days: int = 180
+    raw_syslog_archive_max_bytes: int = 50 * 1024 * 1024
+    raw_syslog_archive_backup_count: int = 12
     sample_log_roots: tuple[Path, ...] = field(default_factory=lambda: DEFAULT_SAMPLE_LOG_ROOTS)
     enable_dev_tools: bool = False
     enable_http_mcp: bool = False
@@ -65,6 +68,14 @@ class AppConfig:
     supported_vendors: tuple[str, ...] = ("cisco", "yamaha", "generic")
     raw_excerpt_chars: int = 240
 
+    def __post_init__(self) -> None:
+        if self.syslog_retention_days < 0:
+            raise ValueError("SYSLOG_RETENTION_DAYS must be zero or greater")
+        if self.raw_syslog_archive_max_bytes <= 0:
+            raise ValueError("RAW_SYSLOG_ARCHIVE_MAX_BYTES must be greater than zero")
+        if self.raw_syslog_archive_backup_count < 0:
+            raise ValueError("RAW_SYSLOG_ARCHIVE_BACKUP_COUNT must be zero or greater")
+
     @classmethod
     def from_env(cls) -> "AppConfig":
         raw_thresholds = os.getenv("HEALTH_SCORE_THRESHOLDS", "").strip()
@@ -78,6 +89,13 @@ class AppConfig:
             syslog_timestamp_timezone=os.getenv("SYSLOG_TIMESTAMP_TIMEZONE", "UTC"),
             db_path=Path(os.getenv("DB_PATH", "router_diagnostics.db")),
             raw_syslog_archive_path=_optional_path_env("RAW_SYSLOG_ARCHIVE_PATH"),
+            syslog_retention_days=int(os.getenv("SYSLOG_RETENTION_DAYS", "180")),
+            raw_syslog_archive_max_bytes=int(
+                os.getenv("RAW_SYSLOG_ARCHIVE_MAX_BYTES", str(50 * 1024 * 1024))
+            ),
+            raw_syslog_archive_backup_count=int(
+                os.getenv("RAW_SYSLOG_ARCHIVE_BACKUP_COUNT", "12")
+            ),
             sample_log_roots=_path_list_env("SAMPLE_LOG_ROOTS", DEFAULT_SAMPLE_LOG_ROOTS),
             enable_dev_tools=_env_bool("ENABLE_DEV_TOOLS", False),
             enable_http_mcp=_env_bool("ENABLE_HTTP_MCP", False),

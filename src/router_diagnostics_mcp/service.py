@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +32,12 @@ class RouterDiagnosticsService:
             Vendor.UNKNOWN.value: GenericParser(parser_tzinfo),
         }
         self.analytics = RouterAnalytics(repository, config)
+        self._archive_lock = threading.Lock()
+        if config.raw_syslog_archive_path is not None:
+            try:
+                self._rotate_raw_archive(config.raw_syslog_archive_path, incoming_bytes=0)
+            except OSError as exc:
+                logger.warning("failed to rotate raw syslog archive at startup: %s", exc)
 
     def ingest_syslog(
         self,
@@ -252,7 +260,36 @@ class RouterDiagnosticsService:
                 "parse_error": parse_error,
                 "raw_message": record.raw_message,
             }
-            with archive_path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+            line = json.dumps(payload, ensure_ascii=False) + "\n"
+            with self._archive_lock:
+                self._rotate_raw_archive(archive_path, incoming_bytes=len(line.encode("utf-8")))
+                with archive_path.open("a", encoding="utf-8") as handle:
+                    handle.write(line)
         except OSError as exc:  # pragma: no cover - defensive logging path
             logger.warning("failed to archive raw syslog to %s: %s", archive_path, exc)
+
+    def _rotate_raw_archive(self, archive_path: Path, *, incoming_bytes: int) -> None:
+        backup_count = self.config.raw_syslog_archive_backup_count
+        for backup in archive_path.parent.glob(f"{archive_path.name}.*"):
+            suffix = backup.name.removeprefix(f"{archive_path.name}.")
+            if suffix.isdigit() and int(suffix) > backup_count:
+                backup.unlink(missing_ok=True)
+
+        if not archive_path.exists():
+            return
+        current_size = archive_path.stat().st_size
+        max_bytes = self.config.raw_syslog_archive_max_bytes
+        if current_size == 0 or current_size + incoming_bytes <= max_bytes:
+            return
+
+        if backup_count == 0:
+            archive_path.unlink()
+            return
+
+        oldest_backup = archive_path.with_name(f"{archive_path.name}.{backup_count}")
+        oldest_backup.unlink(missing_ok=True)
+        for index in range(backup_count - 1, 0, -1):
+            source = archive_path.with_name(f"{archive_path.name}.{index}")
+            if source.exists():
+                os.replace(source, archive_path.with_name(f"{archive_path.name}.{index + 1}"))
+        os.replace(archive_path, archive_path.with_name(f"{archive_path.name}.1"))

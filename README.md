@@ -142,6 +142,9 @@ Ingest and storage:
 - `SYSLOG_TIMESTAMP_TIMEZONE`
 - `DB_PATH`
 - `RAW_SYSLOG_ARCHIVE_PATH`
+- `SYSLOG_RETENTION_DAYS`
+- `RAW_SYSLOG_ARCHIVE_MAX_BYTES`
+- `RAW_SYSLOG_ARCHIVE_BACKUP_COUNT`
 - `SAMPLE_LOG_ROOTS`
 
 Behavior defaults:
@@ -155,6 +158,24 @@ Behavior defaults:
 Set `SYSLOG_TIMESTAMP_TIMEZONE` to the IANA timezone used by router timestamps
 that do not contain an explicit UTC offset. For example, use `Asia/Tokyo` for
 Cisco messages whose wall-clock timestamps are in JST. The default is `UTC`.
+
+### Syslog retention and archive rotation
+
+The default `SYSLOG_RETENTION_DAYS=180` keeps six months of raw records and
+their normalized events in SQLite. The repo-managed systemd installer enables a
+persistent daily timer that deletes expired rows in small batches. Set the value
+to `0` to disable database retention. Device and interface metadata is retained.
+
+The raw JSONL archive rotates by size. Defaults are 50 MiB per file and 12
+rotated files (`RAW_SYSLOG_ARCHIVE_MAX_BYTES` and
+`RAW_SYSLOG_ARCHIVE_BACKUP_COUNT`), for a nominal upper bound of about 650 MiB
+including the active file. A single oversized syslog record may exceed the
+per-file limit. Rotated files are named `raw_syslog.jsonl.1`, `.2`, and so on;
+they are not compressed. Rotation starts when the service starts and before an
+append that would exceed the size limit. An oversized pre-existing active file
+is preserved as one rotated generation, so it may temporarily exceed the nominal
+bound until it ages out. If archival fails, ingestion continues and a warning
+is written to the service journal.
 
 Transport and network settings:
 
@@ -332,7 +353,7 @@ The health score is a 0-100 heuristic, not a promise of end-user experience.
 - `scripts/install_systemd_service.sh`: install or update a systemd unit from
   the repository templates
 - `scripts/run_server.sh`: wrapper used by systemd to launch the installed venv
-- `deploy/systemd/`: systemd unit and environment file templates
+- `deploy/systemd/`: systemd unit, daily retention timer, and environment file templates
 
 ## Development
 
@@ -371,7 +392,8 @@ For documentation-only changes, use judgment about which commands are necessary.
 [`scripts/deploy_remote.sh`](scripts/deploy_remote.sh) syncs the repository to
 a remote host with `rsync`, creates a virtualenv when needed, installs the
 package, streams a rendered environment file over SSH, and can install or
-update the systemd unit from this repository before enabling and restarting it.
+update the systemd unit and daily retention timer from this repository before
+enabling and restarting them.
 
 Example:
 
@@ -403,6 +425,8 @@ scripts/deploy_remote.sh \
 The deployment installs these assets from the repo:
 
 - `deploy/systemd/router-diagnostics-mcp.service.template`
+- `deploy/systemd/router-diagnostics-mcp-retention.service.template`
+- `deploy/systemd/router-diagnostics-mcp-retention.timer`
 - `deploy/systemd/router-diagnostics-mcp.env.example`
 
 By default the system service environment file path is:
@@ -449,6 +473,9 @@ Operational notes:
   non-root SSH user and let the scripts use `sudo` only for systemd writes
 - The deploy helper syncs directly into `--target-dir`; it does not create
   `releases/` directories or a `current` symlink
+- The deploy helper preserves SQLite files, raw JSONL archives and numbered
+  rotated archive generations, the service environment file, and local build
+  artifacts in the target directory
 
 ## Known Limitations
 

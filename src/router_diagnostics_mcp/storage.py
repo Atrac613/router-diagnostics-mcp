@@ -25,6 +25,8 @@ class Repository(Protocol):
 
     def get_raw_records(self, raw_ids: list[int]) -> dict[int, RawSyslogRecord]: ...
 
+    def purge_before(self, cutoff: datetime, batch_size: int = 500) -> tuple[int, int]: ...
+
     def list_device_metadata(self) -> list[DeviceMetadata]: ...
 
     def upsert_device_metadata(self, metadata: DeviceMetadata) -> None: ...
@@ -104,10 +106,14 @@ class SQLiteRepository:
 
                 CREATE INDEX IF NOT EXISTS idx_raw_syslog_received_at
                     ON raw_syslog(received_at);
+                CREATE INDEX IF NOT EXISTS idx_raw_syslog_received_at_julianday
+                    ON raw_syslog(julianday(received_at));
                 CREATE INDEX IF NOT EXISTS idx_raw_syslog_vendor_guess
                     ON raw_syslog(vendor_guess);
                 CREATE INDEX IF NOT EXISTS idx_normalized_events_ts
                     ON normalized_events(ts);
+                CREATE INDEX IF NOT EXISTS idx_normalized_events_ts_julianday
+                    ON normalized_events(julianday(ts));
                 CREATE INDEX IF NOT EXISTS idx_normalized_events_device_id
                     ON normalized_events(device_id);
                 CREATE INDEX IF NOT EXISTS idx_normalized_events_interface_name
@@ -276,6 +282,63 @@ class SQLiteRepository:
             )
             for row in rows
         }
+
+    def purge_before(self, cutoff: datetime, batch_size: int = 500) -> tuple[int, int]:
+        """Delete expired raw records and their normalized events in small transactions."""
+        if batch_size < 1:
+            raise ValueError("batch_size must be greater than zero")
+
+        cutoff_text = cutoff.isoformat()
+        deleted_raw = 0
+        deleted_events = 0
+        while True:
+            with self._lock:
+                rows = self._conn.execute(
+                    """
+                    SELECT id FROM raw_syslog
+                    WHERE julianday(received_at) < julianday(?)
+                    ORDER BY id LIMIT ?
+                    """,
+                    (cutoff_text, batch_size),
+                ).fetchall()
+                raw_ids = [int(row["id"]) for row in rows]
+                if not raw_ids:
+                    break
+                placeholders = ", ".join("?" for _ in raw_ids)
+                with self._conn:
+                    cursor = self._conn.execute(
+                        f"DELETE FROM normalized_events WHERE raw_event_id IN ({placeholders})",
+                        raw_ids,
+                    )
+                    deleted_events += max(cursor.rowcount, 0)
+                    cursor = self._conn.execute(
+                        f"DELETE FROM raw_syslog WHERE id IN ({placeholders})",
+                        raw_ids,
+                    )
+                    deleted_raw += max(cursor.rowcount, 0)
+
+        while True:
+            with self._lock:
+                rows = self._conn.execute(
+                    """
+                    SELECT id FROM normalized_events
+                    WHERE raw_event_id IS NULL AND julianday(ts) < julianday(?)
+                    ORDER BY id LIMIT ?
+                    """,
+                    (cutoff_text, batch_size),
+                ).fetchall()
+                event_ids = [int(row["id"]) for row in rows]
+                if not event_ids:
+                    break
+                placeholders = ", ".join("?" for _ in event_ids)
+                with self._conn:
+                    cursor = self._conn.execute(
+                        f"DELETE FROM normalized_events WHERE id IN ({placeholders})",
+                        event_ids,
+                    )
+                    deleted_events += max(cursor.rowcount, 0)
+
+        return deleted_raw, deleted_events
 
     def list_device_metadata(self) -> list[DeviceMetadata]:
         with self._lock:

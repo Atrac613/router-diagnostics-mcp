@@ -283,12 +283,18 @@ rsync \
   --delete \
   --exclude '.git/' \
   --exclude '.venv/' \
+  --exclude 'build/' \
+  --exclude '*.egg-info/' \
+  --exclude '.DS_Store' \
   --exclude '__pycache__/' \
   --exclude '.pytest_cache/' \
   --exclude '*.db' \
+  --exclude '*.db-*' \
   --exclude '*.db-shm' \
   --exclude '*.db-wal' \
   --exclude '*.jsonl' \
+  --exclude '*.jsonl.*' \
+  --exclude "${SERVICE_NAME}.env" \
   -e "${RSYNC_SSH_CMD}" \
   "${PROJECT_ROOT}/" "${HOST}:${TARGET_DIR}/"
 
