@@ -8,7 +8,7 @@ from .base import BaseParser, is_wan_interface, slugify_reason
 
 class CiscoParser(BaseParser):
     vendor_name = Vendor.CISCO.value
-    parser_version = "cisco-regex-1.4"
+    parser_version = "cisco-regex-1.5"
 
     _interface = re.compile(
         r"%(?:LINK|LINEPROTO)-\d-UPDOWN:\s+(?:(?P<hostname>[A-Za-z0-9._-]+)\s+)?Interface\s+"

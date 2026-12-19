@@ -95,6 +95,9 @@ Cisco coverage currently includes common families such as:
   `%CRYPTO-4-RECVD_PKT_MAC_ERR`
 - `%SYS-*` including `CONFIG_I`, `LOGGINGHOST_STARTSTOP`, and
   `PRIVCFG_ENCRYPT_SUCCESS`
+- Sequence-prefixed Cisco messages with a hostname and an optional four-digit
+  year before the wall-clock time. Forwarded messages retain the outer RFC 3164
+  hostname when the Cisco sequence has no hostname of its own.
 
 Yamaha support is planned. The repository already includes Yamaha parser and
 fixture work to support that roadmap, but the public support target for now is
@@ -157,7 +160,9 @@ Behavior defaults:
 
 Set `SYSLOG_TIMESTAMP_TIMEZONE` to the IANA timezone used by router timestamps
 that do not contain an explicit UTC offset. For example, use `Asia/Tokyo` for
-Cisco messages whose wall-clock timestamps are in JST. The default is `UTC`.
+Cisco messages whose wall-clock timestamps are in JST. Cisco timestamps may
+include an explicit four-digit year; when present, that year is preserved.
+The default timezone is `UTC`.
 
 ### Syslog retention and archive rotation
 
@@ -437,8 +442,9 @@ The example environment template keeps HTTP on loopback but leaves UDP syslog on
 `0.0.0.0` so routers can send logs from the network. Change `SYSLOG_UDP_HOST`
 to `127.0.0.1` when you only want local ingestion.
 
-When router timestamps use a non-UTC wall clock, pass the matching IANA timezone
-during deployment so lookback windows use the correct instants:
+Deployment preserves `SYSLOG_TIMESTAMP_TIMEZONE` from `--env-file` and defaults
+to `UTC` when the setting is absent. To override it, pass the router's IANA
+timezone explicitly:
 
 ```bash
 scripts/deploy_remote.sh \

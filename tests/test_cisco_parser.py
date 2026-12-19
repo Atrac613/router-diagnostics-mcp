@@ -4,6 +4,7 @@ import sys
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -18,6 +19,23 @@ class CiscoParserTests(unittest.TestCase):
         self.fixture_lines = (
             ROOT / "tests" / "fixtures" / "cisco" / "sample.log"
         ).read_text(encoding="utf-8").splitlines()
+
+    def test_forwarded_sequence_without_inner_hostname_uses_outer_hostname(self) -> None:
+        record = RawSyslogRecord(
+            id=14,
+            received_at=utc_now(),
+            sender_ip="192.0.2.10",
+            raw_message=(
+                "<141>Jul 17 15:42:47 edge-router 105297: Jul 17 2026 15:42:47.392 JST: "
+                "%SYS-5-CONFIG_I: Configured from console"
+            ),
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        event = self.parser.parse(record).event
+        assert event is not None
+        self.assertEqual(event.hostname, "edge-router")
+        self.assertEqual(event.device_id, "edge-router")
 
     def test_wan_down_is_normalized_from_dialer_interface(self) -> None:
         record = RawSyslogRecord(
@@ -220,6 +238,45 @@ class CiscoParserTests(unittest.TestCase):
             outcome.event.reason_code,
             "configured_from_console_by_admin_on_vty0_192_0_2_91",
         )
+
+    def test_year_bearing_sequence_extracts_hostname_and_router_timestamp(self) -> None:
+        parser = CiscoParser(ZoneInfo("Asia/Tokyo"))
+        record = RawSyslogRecord(
+            id=12,
+            received_at=datetime(2026, 7, 17, 6, 49, 25, tzinfo=UTC),
+            sender_ip="192.0.2.10",
+            raw_message=self.fixture_lines[24],
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertEqual(outcome.event.hostname, "c891fj-a")
+        self.assertEqual(outcome.event.device_id, "c891fj-a")
+        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 49, 9, tzinfo=UTC))
+        self.assertEqual(outcome.event.event_type, EventType.CONFIG_CHANGE.value)
+        self.assertEqual(outcome.event.parser_version, "cisco-regex-1.5")
+
+    def test_year_bearing_sequence_without_hostname_does_not_use_message_word(self) -> None:
+        parser = CiscoParser(ZoneInfo("Asia/Tokyo"))
+        record = RawSyslogRecord(
+            id=13,
+            received_at=datetime(2026, 7, 17, 6, 42, 48, tzinfo=UTC),
+            sender_ip="192.0.2.10",
+            raw_message=(
+                "<141>105297: Jul 17 2026 15:42:47.392 JST: "
+                "%SYS-5-CONFIG_I: Configured from console by admin on vty0 (192.0.2.91)"
+            ),
+            vendor_guess="cisco",
+            parse_status="received",
+        )
+        outcome = parser.parse(record)
+        self.assertEqual(outcome.status.value, "parsed")
+        assert outcome.event is not None
+        self.assertIsNone(outcome.event.hostname)
+        self.assertEqual(outcome.event.device_id, "192.0.2.10")
+        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 42, 47, tzinfo=UTC))
 
     def test_privcfg_prefers_prefixed_hostname_for_cisco_sequence_format(self) -> None:
         record = RawSyslogRecord(

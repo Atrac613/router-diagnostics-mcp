@@ -13,7 +13,17 @@ ROUTE_PREFIX_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}\b")
 PROTOCOL_PATTERN = re.compile(r"\b(tcp|udp|icmp|gre|esp|ah)\b", re.IGNORECASE)
 SYSLOG_TS_PATTERN = re.compile(
     r"(?:<\d+>)?(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+"
+    r"(?:(?P<year>\d{4})\s+)?"
     r"(?P<hour>\d{2}):(?P<minute>\d{2}):(?P<second>\d{2})(?:\.\d+)?"
+)
+
+CISCO_SEQUENCE_HOST_PATTERN = re.compile(
+    r"(?:<\d+>)?\d+:\s+(?P<hostname>[A-Za-z0-9._-]+):\s+"
+    r"[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}"
+)
+CISCO_SEQUENCE_WITHOUT_HOST_PATTERN = re.compile(
+    r"(?:<\d+>)?\d+:\s+[A-Z][a-z]{2}\s+\d{1,2}\s+"
+    r"(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}"
 )
 
 
@@ -118,7 +128,13 @@ class BaseParser(ABC):
         month = list(month_abbr).index(values["month"])
         anchor = record.received_at.astimezone(self.syslog_timestamp_tzinfo)
         candidates: list[datetime] = []
-        for year in (anchor.year - 1, anchor.year, anchor.year + 1):
+        explicit_year = values.get("year")
+        candidate_years = (
+            (int(explicit_year),)
+            if explicit_year is not None
+            else (anchor.year - 1, anchor.year, anchor.year + 1)
+        )
+        for year in candidate_years:
             try:
                 candidates.append(
                     datetime(
@@ -171,13 +187,16 @@ class BaseParser(ABC):
 
     @staticmethod
     def extract_hostname(raw_message: str) -> str | None:
+        sequence_match = CISCO_SEQUENCE_HOST_PATTERN.search(raw_message)
+        if sequence_match:
+            return sequence_match.group("hostname")
+        if CISCO_SEQUENCE_WITHOUT_HOST_PATTERN.match(raw_message.lstrip()):
+            return None
+
         for pattern in (
             re.compile(
-                r"(?:<\d+>)?\d+:\s+(?P<hostname>[A-Za-z0-9._-]+):\s+"
-                r"[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}"
-            ),
-            re.compile(
-                r"(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+(?P<hostname>[A-Za-z0-9._-]+)"
+                r"(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d{4}\s+)?"
+                r"\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+(?P<hostname>[A-Za-z0-9._-]+)"
             ),
             re.compile(r"%[A-Z0-9_-]+-\d-[A-Z_]+:\s+(?P<hostname>[A-Za-z0-9._-]+)\s+"),
             re.compile(r"^host=(?P<hostname>[A-Za-z0-9._-]+)\b"),

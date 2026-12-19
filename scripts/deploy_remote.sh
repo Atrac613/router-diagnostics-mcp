@@ -21,7 +21,7 @@ Options:
   --transport VALUE            stdio|http|both. Default: both
   --syslog-udp-host HOST       Syslog UDP bind host. Default: 0.0.0.0
   --syslog-timestamp-timezone ZONE
-                               IANA timezone for timestamps without offsets. Default: UTC
+                               Override the IANA timezone from --env-file. Fallback: UTC
   --http-host HOST             HTTP bind host. Default: 127.0.0.1
   --http-port PORT             HTTP bind port. Default: 8765
   --syslog-udp-port PORT       Syslog UDP port. Default: 5514
@@ -48,7 +48,7 @@ REMOTE_PYTHON="python3"
 VENV_DIR=".venv"
 TRANSPORT="both"
 SYSLOG_UDP_HOST="0.0.0.0"
-SYSLOG_TIMESTAMP_TIMEZONE="UTC"
+SYSLOG_TIMESTAMP_TIMEZONE=""
 HTTP_HOST="127.0.0.1"
 HTTP_PORT="8765"
 SYSLOG_UDP_PORT="5514"
@@ -243,7 +243,6 @@ replacements = {
     "ROUTER_DIAGNOSTICS_MCP_TRANSPORT": sys.argv[2],
     "SYSLOG_UDP_HOST": sys.argv[3],
     "SYSLOG_UDP_PORT": sys.argv[4],
-    "SYSLOG_TIMESTAMP_TIMEZONE": sys.argv[5],
     "DB_PATH": sys.argv[6],
     "RAW_SYSLOG_ARCHIVE_PATH": sys.argv[7],
     "DEFAULT_LOOKBACK_MINUTES": sys.argv[8],
@@ -251,8 +250,10 @@ replacements = {
     "MCP_HTTP_HOST": sys.argv[10],
     "MCP_HTTP_PORT": sys.argv[11],
 }
+if sys.argv[5] or not re.search(r"^[ \t]*SYSLOG_TIMESTAMP_TIMEZONE[ \t]*=", text, re.MULTILINE):
+    replacements["SYSLOG_TIMESTAMP_TIMEZONE"] = sys.argv[5] or "UTC"
 for key, value in replacements.items():
-    pattern = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)
+    pattern = re.compile(rf"^[ \t]*{re.escape(key)}[ \t]*=.*$", re.MULTILINE)
     line = f"{key}={value}"
     if pattern.search(text):
         text = pattern.sub(line, text)

@@ -110,6 +110,8 @@ class SQLiteRepository:
                     ON raw_syslog(julianday(received_at));
                 CREATE INDEX IF NOT EXISTS idx_raw_syslog_vendor_guess
                     ON raw_syslog(vendor_guess);
+                CREATE INDEX IF NOT EXISTS idx_normalized_events_raw_event_id
+                    ON normalized_events(raw_event_id);
                 CREATE INDEX IF NOT EXISTS idx_normalized_events_ts
                     ON normalized_events(ts);
                 CREATE INDEX IF NOT EXISTS idx_normalized_events_ts_julianday

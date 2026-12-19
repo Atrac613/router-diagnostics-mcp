@@ -22,3 +22,4 @@
 <139>523080: branch-rtr2: Jul 15 21:45:37.456 JST: %IP-3-LOOPPAK: Looping packet detected and dropped -
 <140>483095: branch-rtr2: Jun 27 16:17:58.434 JST: %CRYPTO-4-PKT_REPLAY_ERR: decrypt: replay check failed connection id=951, sequence number=480426
 <140>443855: branch-rtr2: Jun  8 22:09:57.057 JST: %CRYPTO-4-RECVD_PKT_MAC_ERR: decrypt: mac verify failed for connection id=369 spi=DCEE3E60 seqno=00171A88
+<141>105298: c891fj-a: Jul 17 2026 15:49:09.305 JST: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (192.0.2.91)
