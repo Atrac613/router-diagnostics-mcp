@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from calendar import month_abbr
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 
 from ..models import EventType, NormalizedEvent, ParseOutcome, ParseStatus, RawSyslogRecord, Severity
 
@@ -14,15 +14,17 @@ PROTOCOL_PATTERN = re.compile(r"\b(tcp|udp|icmp|gre|esp|ah)\b", re.IGNORECASE)
 SYSLOG_TS_PATTERN = re.compile(
     r"(?:<\d+>)?(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+"
     r"(?:(?P<year>\d{4})\s+)?"
-    r"(?P<hour>\d{2}):(?P<minute>\d{2}):(?P<second>\d{2})(?:\.\d+)?"
+    r"(?P<hour>\d{2}):(?P<minute>\d{2}):(?P<second>\d{2})(?:\.(?P<fraction>\d+))?"
+    r"(?:[ \t]*(?P<zone>JST|UTC|GMT|Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)(?=:(?:\s|$)|\s|$))?"
 )
+SYSLOG_ZONES = {"JST": timezone(timedelta(hours=9)), "UTC": UTC, "GMT": UTC, "Z": UTC}
 
 CISCO_SEQUENCE_HOST_PATTERN = re.compile(
     r"(?:<\d+>)?\d+:\s+(?P<hostname>[A-Za-z0-9._-]+):\s+"
-    r"[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}"
+    r"[.*]?[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}"
 )
 CISCO_SEQUENCE_WITHOUT_HOST_PATTERN = re.compile(
-    r"(?:<\d+>)?\d+:\s+[A-Z][a-z]{2}\s+\d{1,2}\s+"
+    r"(?:<\d+>)?\d+:\s+[.*]?[A-Z][a-z]{2}\s+\d{1,2}\s+"
     r"(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}"
 )
 
@@ -126,7 +128,16 @@ class BaseParser(ABC):
             return record.received_at.astimezone(UTC)
         values = match.groupdict()
         month = list(month_abbr).index(values["month"])
-        anchor = record.received_at.astimezone(self.syslog_timestamp_tzinfo)
+        zone = values["zone"]
+        source_tz = self.syslog_timestamp_tzinfo
+        if zone in SYSLOG_ZONES:
+            source_tz = SYSLOG_ZONES[zone]
+        elif zone:
+            offset = zone.replace(":", "")
+            delta = timedelta(hours=int(offset[1:3]), minutes=int(offset[3:]))
+            source_tz = timezone(-delta if offset[0] == "-" else delta)
+        microsecond = int((values["fraction"] or "")[:6].ljust(6, "0"))
+        anchor = record.received_at.astimezone(source_tz)
         candidates: list[datetime] = []
         explicit_year = values.get("year")
         candidate_years = (
@@ -144,7 +155,8 @@ class BaseParser(ABC):
                         hour=int(values["hour"]),
                         minute=int(values["minute"]),
                         second=int(values["second"]),
-                        tzinfo=self.syslog_timestamp_tzinfo,
+                        microsecond=microsecond,
+                        tzinfo=source_tz,
                     )
                 )
             except ValueError:

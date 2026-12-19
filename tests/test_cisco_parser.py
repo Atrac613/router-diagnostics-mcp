@@ -20,6 +20,28 @@ class CiscoParserTests(unittest.TestCase):
             ROOT / "tests" / "fixtures" / "cisco" / "sample.log"
         ).read_text(encoding="utf-8").splitlines()
 
+    def test_marked_timestamp_does_not_turn_timezone_into_hostname(self) -> None:
+        for marker in (".", "*"):
+            for hostname in ("c891fj-b", None):
+                with self.subTest(marker=marker, hostname=hostname):
+                    prefix = f"{hostname}: " if hostname else ""
+                    record = RawSyslogRecord(
+                        id=1892,
+                        received_at=datetime(2026, 12, 10, 2, 39, 10, tzinfo=UTC),
+                        sender_ip="192.0.2.10",
+                        raw_message=(
+                            f"<142>290413: {prefix}{marker}Dec 10 11:39:09.005 JST: "
+                            f"{self.fixture_lines[15]}"
+                        ),
+                        vendor_guess="cisco",
+                        parse_status="received",
+                    )
+                    event = self.parser.parse(record).event
+                    assert event is not None
+                    self.assertEqual(event.hostname, hostname)
+                    self.assertEqual(event.device_id, hostname or record.sender_ip)
+                    self.assertEqual(event.ts, datetime(2026, 12, 10, 2, 39, 9, 5000, tzinfo=UTC))
+
     def test_forwarded_sequence_without_inner_hostname_uses_outer_hostname(self) -> None:
         record = RawSyslogRecord(
             id=14,
@@ -120,6 +142,33 @@ class CiscoParserTests(unittest.TestCase):
         outcome = parser.parse(record)
         assert outcome.event is not None
         self.assertEqual(outcome.event.ts, datetime(2025, 12, 31, 23, 59, 59, tzinfo=UTC))
+
+    def test_timestamp_zone_precedence_and_fraction_across_new_year(self) -> None:
+        for fallback, suffix, hour, minute in (
+            ("UTC", " JST", 15, 12),
+            ("Asia/Tokyo", " UTC", 0, 12),
+            ("Asia/Tokyo", "Z", 0, 12),
+            ("UTC", " +09:00", 15, 12),
+            ("Asia/Tokyo", "-0330", 3, 42),
+            ("Asia/Tokyo", "", 15, 12),
+            ("Asia/Tokyo", " XYZ", 15, 12),
+        ):
+            with self.subTest(suffix=suffix):
+                record = RawSyslogRecord(
+                    id=15,
+                    received_at=datetime(2026, 12, 31, 15, 12, 49, tzinfo=UTC),
+                    sender_ip="192.0.2.10",
+                    raw_message=(
+                        f"<142>309251: edge: Jan 1 00:12:48.302{suffix}: "
+                        "%SYS-5-CONFIG_I: Configured from console"
+                    ),
+                    vendor_guess="cisco",
+                    parse_status="received",
+                )
+                event = CiscoParser(ZoneInfo(fallback)).parse(record).event
+                assert event is not None
+                date = (2026, 12, 31) if hour == 15 else (2027, 1, 1)
+                self.assertEqual(event.ts, datetime(*date, hour, minute, 48, 302000, tzinfo=UTC))
 
     def test_fw_drop_pkt_is_normalized_as_packet_drop(self) -> None:
         record = RawSyslogRecord(
@@ -254,9 +303,9 @@ class CiscoParserTests(unittest.TestCase):
         assert outcome.event is not None
         self.assertEqual(outcome.event.hostname, "c891fj-a")
         self.assertEqual(outcome.event.device_id, "c891fj-a")
-        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 49, 9, tzinfo=UTC))
+        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 49, 9, 305000, tzinfo=UTC))
         self.assertEqual(outcome.event.event_type, EventType.CONFIG_CHANGE.value)
-        self.assertEqual(outcome.event.parser_version, "cisco-regex-1.5")
+        self.assertEqual(outcome.event.parser_version, "cisco-regex-1.7")
 
     def test_year_bearing_sequence_without_hostname_does_not_use_message_word(self) -> None:
         parser = CiscoParser(ZoneInfo("Asia/Tokyo"))
@@ -276,7 +325,7 @@ class CiscoParserTests(unittest.TestCase):
         assert outcome.event is not None
         self.assertIsNone(outcome.event.hostname)
         self.assertEqual(outcome.event.device_id, "192.0.2.10")
-        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 42, 47, tzinfo=UTC))
+        self.assertEqual(outcome.event.ts, datetime(2026, 7, 17, 6, 42, 47, 392000, tzinfo=UTC))
 
     def test_privcfg_prefers_prefixed_hostname_for_cisco_sequence_format(self) -> None:
         record = RawSyslogRecord(

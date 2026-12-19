@@ -96,7 +96,8 @@ Cisco coverage currently includes common families such as:
 - `%SYS-*` including `CONFIG_I`, `LOGGINGHOST_STARTSTOP`, and
   `PRIVCFG_ENCRYPT_SUCCESS`
 - Sequence-prefixed Cisco messages with a hostname and an optional four-digit
-  year before the wall-clock time. Forwarded messages retain the outer RFC 3164
+  year before the wall-clock time. A leading `.` or `*` on the month is
+  accepted with or without a hostname. Forwarded messages retain the outer RFC 3164
   hostname when the Cisco sequence has no hostname of its own.
 
 Yamaha support is planned. The repository already includes Yamaha parser and
@@ -158,11 +159,12 @@ Behavior defaults:
 - `RAW_EXCERPT_CHARS`
 - `HEALTH_SCORE_THRESHOLDS`
 
-Set `SYSLOG_TIMESTAMP_TIMEZONE` to the IANA timezone used by router timestamps
-that do not contain an explicit UTC offset. For example, use `Asia/Tokyo` for
-Cisco messages whose wall-clock timestamps are in JST. Cisco timestamps may
-include an explicit four-digit year; when present, that year is preserved.
-The default timezone is `UTC`.
+Syslog timestamps with JST, UTC, GMT, Z or a numeric offset (e.g. +0900 or
++09:00) take precedence over `SYSLOG_TIMESTAMP_TIMEZONE`. Set this fallback
+to the router's IANA timezone (e.g. `Asia/Tokyo`) for missing or unrecognized
+zones. It defaults to UTC. The parser uses the supplied four-digit year or
+infers the nearest year to receipt in the source timezone. Normalized events
+store UTC timestamps with up to six fractional digits.
 
 ### Syslog retention and archive rotation
 
