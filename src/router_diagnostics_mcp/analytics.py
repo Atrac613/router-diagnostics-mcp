@@ -156,9 +156,7 @@ class RouterAnalytics:
             "affected_devices_legacy_note": LEGACY_DEVICE_FIELD_NOTE,
             "latest_events": [self._event_brief(event, context) for event in wan_events[:10]],
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def get_interface_status(
         self,
@@ -203,9 +201,7 @@ class RouterAnalytics:
             "packet_drop_attribution": self._build_packet_drop_attribution(events, context),
             "latest_events": [self._event_brief(event, context) for event in events[:10]],
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def get_route_flaps(
         self, minutes: int = 60, device_id: str | None = None, top_n: int = 10
@@ -234,9 +230,7 @@ class RouterAnalytics:
             "top_affected_entities": self._summarize_entities(events, context, top_n=top_n),
             "latest_events": [self._event_brief(event, context) for event in events[:top_n]],
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def get_firewall_denies(
         self, minutes: int = 60, device_id: str | None = None, top_n: int = 10
@@ -273,9 +267,7 @@ class RouterAnalytics:
             "trend": self._trend_for_event_type(EventType.FIREWALL_DENY.value, minutes, device_id=device_id),
             "latest_events": [self._event_brief(event, context) for event in events[:top_n]],
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def get_dns_dhcp_issues(
         self, minutes: int = 60, device_id: str | None = None, top_n: int = 10
@@ -305,9 +297,7 @@ class RouterAnalytics:
             "top_affected_entities": self._summarize_entities(events, context, top_n=top_n),
             "latest_events": [self._event_brief(event, context) for event in events[:top_n]],
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def search_router_events(
         self,
@@ -347,18 +337,10 @@ class RouterAnalytics:
             payload["message"] = self._excerpt(event.message)
             affected = self._primary_entity_for_event(event, context)
             if affected is not None:
-                payload["affected_entity"] = self._observation_payload(
-                    affected,
-                    event_count=1,
-                    score=int(round(self._weighted_penalty(event))),
-                )
+                payload["affected_entity"] = self._event_observation_payload(affected, event)
             origin = self._router_origin_observation(event, context)
             if origin is not None:
-                payload["origin_entity"] = self._observation_payload(
-                    origin,
-                    event_count=1,
-                    score=int(round(self._weighted_penalty(event))),
-                )
+                payload["origin_entity"] = self._event_observation_payload(origin, event)
             if include_raw and event.raw_event_id is not None and event.raw_event_id in raw_records:
                 payload["raw_message_excerpt"] = self._excerpt(raw_records[event.raw_event_id].raw_message)
             payloads.append(payload)
@@ -411,9 +393,7 @@ class RouterAnalytics:
             "possible_causes": possible_causes,
             "fact_summary": facts,
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def _build_router_health(self, start: datetime, end: datetime, minutes: int) -> dict[str, Any]:
         events = self._fetch_events(start, end=end, limit=3000)
@@ -488,9 +468,7 @@ class RouterAnalytics:
             "packet_drop_attribution": self._build_packet_drop_attribution(issue_events, context),
             "firewall_deny_trend": self._trend_for_event_type(EventType.FIREWALL_DENY.value, minutes),
         }
-        result["interpretation_hint"] = self._interpretation_hint(result)
-        result["summary_for_llm"] = result["interpretation_hint"]
-        return result
+        return self._finalize_result(result)
 
     def _fetch_events(
         self,
@@ -870,6 +848,24 @@ class RouterAnalytics:
             evidence=("the event lacked enough context to classify the affected entity",),
         )
 
+    def _client_device_observation(
+        self,
+        event: NormalizedEvent,
+    ) -> EntityObservation | None:
+        client_candidate = self._client_device_candidate(event)
+        if client_candidate is None:
+            return None
+        client_ip, confidence, evidence = client_candidate
+        return EntityObservation(
+            entity_id=client_ip,
+            entity_role="client_device",
+            label=client_ip,
+            is_router_self=False,
+            role_confidence=confidence,
+            is_ambiguous=confidence < 0.8,
+            evidence=(evidence,),
+        )
+
     def _packet_drop_observation(
         self,
         event: NormalizedEvent,
@@ -891,18 +887,9 @@ class RouterAnalytics:
                 evidence=("packet drops were observed on a WAN, PPP, dialer, or tunnel path",),
             )
 
-        client_candidate = self._client_device_candidate(event)
-        if client_candidate is not None:
-            client_ip, confidence, evidence = client_candidate
-            return EntityObservation(
-                entity_id=client_ip,
-                entity_role="client_device",
-                label=client_ip,
-                is_router_self=False,
-                role_confidence=confidence,
-                is_ambiguous=confidence < 0.8,
-                evidence=(evidence,),
-            )
+        client_observation = self._client_device_observation(event)
+        if client_observation is not None:
+            return client_observation
 
         if event.interface_name:
             return self._interface_like_observation(
@@ -941,18 +928,9 @@ class RouterAnalytics:
                 evidence=("firewall denies were observed on a WAN or tunnel-facing path",),
             )
 
-        client_candidate = self._client_device_candidate(event)
-        if client_candidate is not None:
-            client_ip, confidence, evidence = client_candidate
-            return EntityObservation(
-                entity_id=client_ip,
-                entity_role="client_device",
-                label=client_ip,
-                is_router_self=False,
-                role_confidence=confidence,
-                is_ambiguous=confidence < 0.8,
-                evidence=(evidence,),
-            )
+        client_observation = self._client_device_observation(event)
+        if client_observation is not None:
+            return client_observation
 
         if event.interface_name:
             return self._interface_like_observation(
@@ -1123,6 +1101,12 @@ class RouterAnalytics:
                 )
         return None
 
+    def _finalize_result(self, result: dict[str, Any]) -> dict[str, Any]:
+        hint = self._interpretation_hint(result)
+        result["interpretation_hint"] = hint
+        result["summary_for_llm"] = hint
+        return result
+
     def _interpretation_hint(self, payload: dict[str, Any]) -> str:
         lead = self._entity_interpretation_lead(
             payload.get("top_affected_entities", []),
@@ -1233,19 +1217,28 @@ class RouterAnalytics:
         if context is not None:
             observation = self._primary_entity_for_event(event, context)
             if observation is not None:
-                payload["affected_entity"] = self._observation_payload(
+                payload["affected_entity"] = self._event_observation_payload(
                     observation,
-                    event_count=1,
-                    score=int(round(self._weighted_penalty(event))),
+                    event,
                 )
             origin = self._router_origin_observation(event, context)
             if origin is not None:
-                payload["origin_entity"] = self._observation_payload(
+                payload["origin_entity"] = self._event_observation_payload(
                     origin,
-                    event_count=1,
-                    score=int(round(self._weighted_penalty(event))),
+                    event,
                 )
         return payload
+
+    def _event_observation_payload(
+        self,
+        observation: EntityObservation,
+        event: NormalizedEvent,
+    ) -> dict[str, Any]:
+        return self._observation_payload(
+            observation,
+            event_count=1,
+            score=int(round(self._weighted_penalty(event))),
+        )
 
     def _observation_payload(
         self,

@@ -10,78 +10,80 @@ class YamahaParser(BaseParser):
     vendor_name = Vendor.YAMAHA.value
     parser_version = "yamaha-regex-1.0"
 
+    # The lookbehind before each hostname stops the search from retrying at every
+    # character of a long token, which is quadratic on untrusted messages.
     _interface = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?(?P<interface_name>(?:LAN|WAN)\d+)\s+link\s+(?P<state>up|down)",
         re.IGNORECASE,
     )
     _pppoe = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?(?P<interface_name>PP\[\d+\])\s+PPPoE connection\s+"
         r"(?P<state>established|connected|down|disconnected)(?::\s+(?P<reason>.+))?",
         re.IGNORECASE,
     )
     _dhcp_issue = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?DHCP .*?failed on (?P<interface_name>[A-Za-z0-9._\[\]-]+)(?::\s+(?P<reason>.+))?",
         re.IGNORECASE,
     )
     _dns_issue = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?DNS forwarder timeout to (?P<dst_ip>(?:\d{1,3}\.){3}\d{1,3})(?: on (?P<interface_name>[A-Za-z0-9._\[\]-]+))?(?: for (?P<reason>.+))?",
         re.IGNORECASE,
     )
     _route_flap = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?route flap (?P<route_prefix>(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}) gateway (?P<next_hop>(?:\d{1,3}\.){3}\d{1,3})",
         re.IGNORECASE,
     )
     _route_change = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?route (?:add|change|delete) (?P<route_prefix>(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}) gateway (?P<next_hop>(?:\d{1,3}\.){3}\d{1,3})",
         re.IGNORECASE,
     )
     _nat_exhaustion = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?NAT descriptor (?P<descriptor>\d+) masquerade table exhausted",
         re.IGNORECASE,
     )
     _firewall_deny = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?firewall deny (?P<protocol>\w+)\s+"
         r"(?P<src_ip>(?:\d{1,3}\.){3}\d{1,3}):\d+\s+->\s+"
         r"(?P<dst_ip>(?:\d{1,3}\.){3}\d{1,3}):\d+(?: on (?P<interface_name>[A-Za-z0-9._\[\]-]+))?",
         re.IGNORECASE,
     )
     _packet_drop = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?packet drop (?P<protocol>\w+)\s+"
         r"(?P<src_ip>(?:\d{1,3}\.){3}\d{1,3}):\d+\s+->\s+"
         r"(?P<dst_ip>(?:\d{1,3}\.){3}\d{1,3}):\d+(?: on (?P<interface_name>[A-Za-z0-9._\[\]-]+))?",
         re.IGNORECASE,
     )
     _high_cpu = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?CPU usage (?P<value>\d{1,3})%",
         re.IGNORECASE,
     )
     _high_memory = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?Memory usage (?P<value>\d{1,3})%",
         re.IGNORECASE,
     )
     _device_boot = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?system boot completed",
         re.IGNORECASE,
     )
     _device_down = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?device down(?::\s+(?P<reason>.+))?",
         re.IGNORECASE,
     )
     _config_change = re.compile(
-        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?P<hostname>[A-Za-z0-9._-]+)\s+"
+        r"(?:(?:<\d+>)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+)?(?<![A-Za-z0-9._-])(?P<hostname>[A-Za-z0-9._-]+)\s+"
         r"(?:rtx\d+\s+)?configuration changed(?: by (?P<reason>.+))?",
         re.IGNORECASE,
     )
