@@ -31,16 +31,20 @@ When making changes, prefer a practical operations-first mindset:
   orchestration
 - `src/router_diagnostics_mcp/analytics.py`: health score and diagnostic summaries
 - `src/router_diagnostics_mcp/storage.py`: SQLite repository and query layer
+- `src/router_diagnostics_mcp/retention.py`: daily job that deletes expired raw
+  records and their normalized events
 - `src/router_diagnostics_mcp/vendor_detection.py`: vendor classification
 - `src/router_diagnostics_mcp/receiver.py`: UDP syslog listener
-- `src/router_diagnostics_mcp/parsers/`: Cisco, Yamaha, and generic parsers
+- `src/router_diagnostics_mcp/parsers/`: Cisco and generic parsers, plus Yamaha
+  work-in-progress parser code
 - `src/router_diagnostics_mcp/mcp/`: tools, resources, and prompts
 - `tests/`: parser, analytics, storage, and MCP transport tests
-- `tests/fixtures/`: sample Cisco, Yamaha, and generic logs
+- `tests/fixtures/`: sample Cisco and generic logs, plus Yamaha work-in-progress
+  fixtures
 - `scripts/deploy_remote.sh`: SSH / `rsync` deployment helper
 - `scripts/install_systemd_service.sh`: install or update repo-managed systemd units
 - `scripts/run_server.sh`: wrapper entrypoint used by systemd
-- `deploy/systemd/`: systemd unit and environment templates
+- `deploy/systemd/`: systemd unit, daily retention timer, and environment templates
 
 ## Working Agreements
 
