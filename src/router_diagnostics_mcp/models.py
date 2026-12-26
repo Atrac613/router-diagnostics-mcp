@@ -142,6 +142,7 @@ class SearchFilters:
     severity: str | None = None
     query: str = ""
     limit: int = 50
+    reason_code: str | None = None
 
 
 def utc_now() -> datetime:

@@ -228,6 +228,9 @@ class SQLiteRepository:
         if filters.event_type:
             clauses.append("event_type = ?")
             params.append(filters.event_type)
+        if filters.reason_code:
+            clauses.append("reason_code = ?")
+            params.append(filters.reason_code)
         if filters.severity:
             clauses.append("severity = ?")
             params.append(filters.severity)

@@ -8,6 +8,7 @@ from typing import Any, Callable, Iterable
 
 from .config import AppConfig
 from .models import DeviceMetadata, EventType, InterfaceMetadata, NormalizedEvent, SearchFilters, utc_now
+from .parsers.looppak import correlate_looppak
 from .storage import Repository
 
 
@@ -70,6 +71,59 @@ class RouterAnalytics:
     def __init__(self, repository: Repository, config: AppConfig) -> None:
         self.repository = repository
         self.config = config
+
+    def get_looping_packets(
+        self, minutes: int = 60, device_id: str | None = None, now: datetime | None = None
+    ) -> dict[str, Any]:
+        if type(minutes) is not int or not 1 <= minutes <= 10080:
+            raise ValueError("minutes must be an integer between 1 and 10080")
+        end = now or utc_now()
+        span = timedelta(minutes=minutes)
+        current = self._loop_window(end - span, end, device_id)
+        previous = self._loop_window(end - 2 * span, end - span, device_id)
+        return {
+            "window_minutes": minutes,
+            "current": current,
+            "previous": previous,
+            "count_delta": None if current["truncated"] or previous["truncated"]
+            else current["total"] - previous["total"],
+        }
+
+    def _loop_window(self, since: datetime, until: datetime, device_id: str | None) -> dict[str, Any]:
+        limit = 5000
+        events = self.repository.search_events(SearchFilters(
+            since=since, until=until, device_id=device_id, vendor="cisco",
+            event_type=EventType.PACKET_DROP.value, reason_code="ip_looping_packet", limit=limit + 1,
+        ))
+        ids = [e.raw_event_id for e in events[:limit] if e.raw_event_id is not None]
+        sources: Counter[str] = Counter()
+        source_ports: Counter[int] = Counter()
+        paths: Counter[tuple[str, str, int, int, str, str, str]] = Counter()
+        for offset in range(0, len(ids), 100):
+            batch = ids[offset:offset + 100]
+            raw = self.repository.get_raw_records([i for start in batch for i in range(start, start + 5)])
+            for start in batch:
+                packet = correlate_looppak([raw[i] for i in range(start, start + 5) if i in raw])
+                if packet is None:
+                    continue
+                sources[packet.src_ip] += 1
+                source_ports[packet.src_port] += 1
+                paths[(packet.src_ip, packet.dst_ip, packet.protocol_number, packet.dst_port,
+                       packet.input_interface, packet.next_hop, packet.output_interface)] += 1
+        total = min(len(events), limit)
+        fields = ("src_ip", "dst_ip", "protocol_number", "dst_port", "input_interface",
+                  "next_hop", "output_interface")
+        return {
+            "since": since.isoformat(),
+            "until": until.isoformat(),
+            "total": total,
+            "truncated": len(events) > limit,
+            "matched": sources.total(),
+            "unmatched": total - sources.total(),
+            "top_sources": [{"src_ip": ip, "count": n} for ip, n in sources.most_common(10)],
+            "top_source_ports": [{"src_port": port, "count": n} for port, n in source_ports.most_common(10)],
+            "top_paths": [dict(zip(fields, path), count=n) for path, n in paths.most_common(10)],
+        }
 
     def get_router_health(self, minutes: int = 5, now: datetime | None = None) -> dict[str, Any]:
         end = now or utc_now()

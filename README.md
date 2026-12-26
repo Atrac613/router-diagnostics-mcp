@@ -298,11 +298,28 @@ The primary public surface is the MCP server itself.
 - `get_wan_status`
 - `get_interface_status`
 - `get_route_flaps`
+- `get_looping_packets`
 - `get_firewall_denies`
 - `get_dns_dhcp_issues`
 - `search_router_events`
 - `ingest_sample_logs` when `ENABLE_DEV_TOOLS=true`
 - `explain_network_slowdown_context`
+
+`get_looping_packets` compares two consecutive windows of Cisco IOS
+`%IP-3-LOOPPAK` headers. Pass `minutes` (1–10080, default 60) and optionally
+`device_id`. Each window reports headers, matched and unmatched counts,
+and the top ten sources, source ports and paths by packet count. Paths include
+source, destination, IP protocol number, destination port, ingress, next hop
+and egress. The newest 5,000 headers per window are considered. If either
+window is truncated, `count_delta` is null. Differences reflect observed logs
+and may include gaps in reception.
+
+The tool checks the next four consecutive raw records at query time for
+IPv4 packet details, path, options and traceback, with the same sender and
+hostname, consecutive Cisco sequence numbers and nondecreasing receipt times
+within two seconds. Missing, interleaved or unsupported groups remain unmatched.
+This works on retained history without rewriting raw records or changing
+unknown events, health scores or drop counts. No traceback text is returned.
 
 Health, WAN, interface, route-flap, DNS/DHCP, and slowdown-context payloads
 now include explicit entity-role metadata such as `router_identity`,

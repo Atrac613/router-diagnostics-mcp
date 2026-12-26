@@ -69,6 +69,15 @@ def build_tool_definitions(service: RouterDiagnosticsService) -> list[ToolDefini
             ),
         ),
         ToolDefinition(
+            name="get_looping_packets",
+            description="Compare consecutive Cisco LOOPPAK windows with top sources and forwarding paths.",
+            input_schema=_schema({
+                "device_id": {"type": "string"},
+                "minutes": {"type": "integer", "default": 60, "minimum": 1, "maximum": 10080},
+            }),
+            handler=lambda args: service.get_looping_packets(args.get("minutes", 60), args.get("device_id")),
+        ),
+        ToolDefinition(
             name="get_route_flaps",
             description="Summarize recent route flap activity with explicit gateway-path entities and router identity when known.",
             input_schema=_schema(

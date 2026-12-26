@@ -125,6 +125,9 @@ class RouterDiagnosticsService:
             ),
         }
 
+    def get_looping_packets(self, minutes: int = 60, device_id: str | None = None) -> dict[str, Any]:
+        return self.analytics.get_looping_packets(minutes, device_id)
+
     def get_router_health(self, minutes: int | None = None) -> dict[str, Any]:
         return self.analytics.get_router_health(minutes or self.config.default_lookback_minutes)
 
